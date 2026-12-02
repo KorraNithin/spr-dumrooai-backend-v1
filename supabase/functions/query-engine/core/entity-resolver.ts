@@ -1,0 +1,335 @@
+
+import type { Token } from "./tokenizer.ts";
+
+const REQUEST_PREFIXES: string[][] = [
+  ["could", "you", "please", "show", "me"],
+  ["can", "you", "please", "show", "me"],
+  ["please", "show", "me"],
+  ["i", "want", "to", "see"],
+  ["i", "want", "details", "of"],
+  ["give", "me", "details", "of"],
+  ["give", "me", "information", "about"],
+  ["show", "me", "details", "of"],
+  ["show", "me", "information", "about"],
+  ["tell", "me", "about"],
+  ["fetch", "records", "for"],
+  ["get", "information", "about"],
+  ["show", "me"],
+  ["give", "me"],
+  ["get", "me"],
+  ["find", "me"],
+  ["i", "want"],
+  ["please"],
+  ["show"],
+  ["give"],
+  ["get"],
+  ["find"],
+  ["fetch"],
+  ["display"],
+  ["list"],
+  ["tell"],
+];
+
+const QUESTION_PREFIXES: string[][] = [
+  ["does"],
+  ["do"],
+  ["is"],
+  ["are"],
+  ["has"],
+  ["have"],
+  ["what", "is"],
+  ["what", "are"],
+  ["which"],
+];
+
+const REQUEST_SUFFIXES: string[][] = [
+  ["school", "details"],
+  ["school", "information"],
+  ["school", "data"],
+  ["school", "records"],
+  ["details", "of", "the", "school"],
+  ["information", "about", "the", "school"],
+  ["details"],
+  ["information"],
+  ["data"],
+  ["records"],
+  ["please"],
+];
+
+const CONNECTORS = new Set([
+  "for",
+  "of",
+  "about",
+  "regarding",
+  "at",
+  "the",
+]);
+
+const PREDICATE_BOUNDARIES = new Set([
+  "have",
+  "has",
+  "does",
+  "do",
+  "is",
+  "are",
+  "with",
+  "whose",
+  "where",
+  "whether",
+]);
+
+function normalizeWords(value: string): string[] {
+  return value
+    .normalize("NFKC")
+    .toLocaleLowerCase("en-US")
+    .replaceAll("_", " ")
+    .replaceAll("-", " ")
+    .split(" ")
+    .filter(Boolean);
+}
+
+function matchesAtStart(
+  words: string[],
+  phrase: string[],
+): boolean {
+  return phrase.every(
+    (word, index) => words[index] === word,
+  );
+}
+
+function matchesAtEnd(
+  words: string[],
+  phrase: string[],
+): boolean {
+  const start = words.length - phrase.length;
+
+  if (start < 0) return false;
+
+  return phrase.every(
+    (word, index) => words[start + index] === word,
+  );
+}
+
+function removePrefixes(
+  words: string[],
+  prefixes: string[][],
+): string[] {
+  let result = [...words];
+  let changed = true;
+
+  const orderedPrefixes = [...prefixes].sort(
+    (a, b) => b.length - a.length,
+  );
+
+  while (changed && result.length > 0) {
+    changed = false;
+
+    for (const prefix of orderedPrefixes) {
+      if (matchesAtStart(result, prefix)) {
+        result = result.slice(prefix.length);
+        changed = true;
+        break;
+      }
+    }
+  }
+
+  return result;
+}
+
+function removeSuffixes(
+  words: string[],
+  suffixes: string[][],
+): string[] {
+  let result = [...words];
+  let changed = true;
+
+  const orderedSuffixes = [...suffixes].sort(
+    (a, b) => b.length - a.length,
+  );
+
+  while (changed && result.length > 0) {
+    changed = false;
+
+    for (const suffix of orderedSuffixes) {
+      if (matchesAtEnd(result, suffix)) {
+        result = result.slice(
+          0,
+          result.length - suffix.length,
+        );
+
+        changed = true;
+        break;
+      }
+    }
+  }
+
+  return result;
+}
+
+function removeMetricPhrases(
+  words: string[],
+  metricPhrases: string[],
+): string[] {
+  const result = [...words];
+
+  const phrases = metricPhrases
+    .map(normalizeWords)
+    .filter((phrase) => phrase.length > 0)
+    .sort((a, b) => b.length - a.length);
+
+  for (const phrase of phrases) {
+    for (
+      let start = 0;
+      start <= result.length - phrase.length;
+      start++
+    ) {
+      const matches = phrase.every(
+        (word, index) =>
+          result[start + index] === word,
+      );
+
+      if (matches) {
+        result.splice(start, phrase.length);
+        break;
+      }
+    }
+  }
+
+  return result;
+}
+
+function removeLeadingConnectors(
+  words: string[],
+): string[] {
+  let result = [...words];
+
+  while (
+    result.length > 0 &&
+    CONNECTORS.has(result[0])
+  ) {
+    result = result.slice(1);
+  }
+
+  return result;
+}
+
+function removePredicate(
+  words: string[],
+): string[] {
+  const boundaryIndex = words.findIndex(
+    (word) => PREDICATE_BOUNDARIES.has(word),
+  );
+
+  if (boundaryIndex === -1) {
+    return words;
+  }
+
+  return words.slice(0, boundaryIndex);
+}
+
+function restoreSchoolNameCapitalization(
+  originalWords: string[],
+  normalizedWords: string[],
+): string {
+  const restoredWords: string[] = [];
+  const usedIndexes = new Set<number>();
+
+  for (const normalizedWord of normalizedWords) {
+    const originalIndex = originalWords.findIndex(
+      (word, index) =>
+        !usedIndexes.has(index) &&
+        normalizeWords(word).join(" ") === normalizedWord,
+    );
+
+    if (originalIndex !== -1) {
+      restoredWords.push(originalWords[originalIndex]);
+      usedIndexes.add(originalIndex);
+    } else {
+      restoredWords.push(normalizedWord);
+    }
+  }
+
+  return restoredWords.join(" ");
+}
+
+export function extractSchoolName(
+  tokens: Token[],
+  metricPhrases: string[] = [],
+): string | null {
+  // Keep original token values for capitalization.
+  const originalWords = tokens
+    .filter((token) => token.type !== "punctuation")
+    .map((token) => token.value.trim())
+    .filter(Boolean);
+
+  if (originalWords.length === 0) {
+    return null;
+  }
+
+  // Create a normalized copy for phrase matching.
+  let words = originalWords.flatMap(normalizeWords);
+
+  if (words.length === 0) {
+    return null;
+  }
+
+  // Remove request wording and question prefixes.
+  words = removePrefixes(words, REQUEST_PREFIXES);
+  words = removePrefixes(words, QUESTION_PREFIXES);
+
+  // Remove recognized metric phrases.
+  words = removeMetricPhrases(words, metricPhrases);
+
+  // Remove leading connectors.
+  words = removeLeadingConnectors(words);
+
+  // Remove question predicates.
+  words = removePredicate(words);
+
+  // Remove trailing request wording.
+  words = removeSuffixes(words, REQUEST_SUFFIXES);
+  words = removeGenericTrailingSchool(words);
+
+  // Clean up connectors left after removal.
+  words = removeLeadingConnectors(words);
+
+  if (words.length === 0) {
+    return null;
+  }
+
+  // Restore capitalization from the original user input.
+  const schoolName = restoreSchoolNameCapitalization(
+    originalWords,
+    words,
+  ).trim();
+
+  return schoolName || null;
+}
+
+function removeGenericTrailingSchool(
+  words: string[],
+): string[] {
+  if (words.length < 2) {
+    return words;
+  }
+
+  const lastWord = words[words.length - 1];
+  const previousWord = words[words.length - 2];
+
+  const actualSchoolTypes = new Set([
+    "elementary",
+    "high",
+    "middle",
+    "junior",
+    "senior",
+  ]);
+
+  if (
+    lastWord === "school" &&
+    !actualSchoolTypes.has(previousWord)
+  ) {
+    return words.slice(0, -1);
+  }
+
+  return words;
+}
