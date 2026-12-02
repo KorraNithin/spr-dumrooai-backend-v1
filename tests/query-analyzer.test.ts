@@ -1,10 +1,11 @@
 
-import { analyzeQuery } from "./query-analyzer.ts";
+import { analyzeQuery } from "../supabase/functions/query-engine/core/query-analyzer.ts";
+
 import type {
   Metadata,
   Metric,
   StudentGroup,
-} from "../shared/types.ts";
+} from "../supabase/functions/query-engine/shared/types.ts";
 
 const metrics: Metric[] = [
   {
@@ -29,6 +30,13 @@ const studentGroups: StudentGroup[] = [
 ];
 
 const metadata: Metadata = {
+  datasets: [
+    {
+      table_name: "enrollment",
+      label: "Enrollment",
+      aliases: ["enrollment", "student enrollment"],
+    },
+  ],
   metrics,
   studentGroups,
   loadedAt: Date.now(),
@@ -92,8 +100,6 @@ Deno.test("handles a request without student groups", () => {
   }
 });
 
-
-
 Deno.test("analyzes an existence question", () => {
   const analysis = analyzeQuery(
     "Does Emma C Attales have enrollment data?",
@@ -110,8 +116,10 @@ Deno.test("analyzes an existence question", () => {
     );
   }
 
-  if (analysis.entities.metrics.length === 0) {
-    throw new Error("Enrollment metric was not resolved.");
+  if (
+    analysis.entities.datasets[0]?.table_name !== "enrollment"
+  ) {
+    throw new Error("Enrollment dataset was not resolved.");
   }
 });
 
@@ -131,5 +139,50 @@ Deno.test("analyzes a numeric condition question", () => {
 
   if (analysis.entities.schoolName !== "Emma C Attales") {
     throw new Error("School name was not extracted.");
+  }
+});
+
+Deno.test("recognizes a school overview request using show", () => {
+  const analysis = analyzeQuery(
+    "Show Emma C Attales",
+    metadata,
+  );
+
+  if (analysis.operation.type !== "school_overview") {
+    throw new Error("School overview was not recognized.");
+  }
+
+  if (analysis.entities.schoolName !== "Emma C Attales") {
+    throw new Error(
+      `Incorrect school name: ${analysis.entities.schoolName}`,
+    );
+  }
+});
+
+Deno.test("recognizes school details requests", () => {
+  const analysis = analyzeQuery(
+    "Give me details about Emma C Attales",
+    metadata,
+  );
+
+  if (analysis.operation.type !== "school_overview") {
+    throw new Error("School details request was not recognized.");
+  }
+
+  if (analysis.entities.schoolName !== "Emma C Attales") {
+    throw new Error(
+      `Incorrect school name: ${analysis.entities.schoolName}`,
+    );
+  }
+});
+
+Deno.test("recognizes school information requests", () => {
+  const analysis = analyzeQuery(
+    "Tell me about Emma C Attales",
+    metadata,
+  );
+
+  if (analysis.operation.type !== "school_overview") {
+    throw new Error("School information request was not recognized.");
   }
 });

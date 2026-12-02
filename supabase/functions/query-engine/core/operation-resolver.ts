@@ -4,6 +4,7 @@ import type { Token } from "./tokenizer.ts";
 export type QueryOperation =
   | "retrieve"
   | "existence"
+  | "school_overview"
   | "condition";
 
 export type ConditionOperator =
@@ -82,6 +83,19 @@ const EXISTENCE_PHRASES: string[][] = [
   ["does", "it", "exist"],
   ["exist"],
   ["exists"],
+];
+
+const SCHOOL_OVERVIEW_PHRASES: string[][] = [
+  ["details"],
+  ["detail"],
+  ["information"],
+  ["overview"],
+  ["profile"],
+  ["tell", "me", "about"],
+  ["what", "do", "you", "know", "about"],
+  ["complete", "profile"],
+  ["school", "details"],
+  ["school", "information"],
 ];
 
 function getWords(tokens: Token[]): string[] {
@@ -239,6 +253,19 @@ export function resolveOperation(
   if (existenceMatched) {
     return {
       type: "existence",
+      condition: null,
+      issues: [],
+    };
+  }
+
+    const schoolOverviewMatched =
+    SCHOOL_OVERVIEW_PHRASES.some(
+      (phrase) => findPhrase(words, phrase) !== -1,
+    );
+
+  if (schoolOverviewMatched) {
+    return {
+      type: "school_overview",
       condition: null,
       issues: [],
     };

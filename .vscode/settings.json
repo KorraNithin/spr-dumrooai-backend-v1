@@ -1,6 +1,7 @@
 {
   "deno.enablePaths": [
-    "supabase/functions"
+    "supabase/functions",
+    "tests"
   ],
   "deno.lint": true,
   "deno.unstable": [

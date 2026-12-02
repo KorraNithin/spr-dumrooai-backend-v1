@@ -1,5 +1,5 @@
 
-import { normalizeInput } from "./input-normalizer.ts";
+import { normalizeInput } from "../supabase/functions/query-engine/core/input-normalizer.ts";
 
 Deno.test("normalizes extra spaces", () => {
   const result = normalizeInput(

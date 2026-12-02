@@ -1,13 +1,13 @@
 
-import { analyzeQuery } from "./query-analyzer.ts";
-import { createQueryPlan } from "./query-planner.ts";
-import { validateQueryPlan } from "./query-validator.ts";
+import { analyzeQuery } from "../supabase/functions/query-engine/core/query-analyzer.ts";
+import { createQueryPlan } from "../supabase/functions/query-engine/core/query-planner.ts";
+import { validateQueryPlan } from "../supabase/functions/query-engine/core/query-validator.ts";
 
 import type {
   Metadata,
   Metric,
   StudentGroup,
-} from "../shared/types.ts";
+} from "../supabase/functions/query-engine/shared/types.ts";
 
 const metrics: Metric[] = [
   {
@@ -24,6 +24,13 @@ const metrics: Metric[] = [
 const studentGroups: StudentGroup[] = [];
 
 const metadata: Metadata = {
+  datasets: [
+    {
+      table_name: "enrollment",
+      label: "Enrollment",
+      aliases: ["enrollment", "student enrollment"],
+    },
+  ],
   metrics,
   studentGroups,
   loadedAt: Date.now(),
@@ -102,5 +109,22 @@ Deno.test("rejects inconsistent year mode", () => {
 
   if (result.valid) {
     throw new Error("Inconsistent year mode was accepted.");
+  }
+});
+
+Deno.test("accepts a school overview without metrics", () => {
+  const analysis = analyzeQuery(
+    "Show Emma C Attales",
+    metadata,
+  );
+
+  const plan = createQueryPlan(analysis, 695);
+
+  const result = validateQueryPlan(plan);
+
+  if (!result.valid) {
+    throw new Error(
+      `School overview validation failed: ${result.errors.join(", ")}`,
+    );
   }
 });

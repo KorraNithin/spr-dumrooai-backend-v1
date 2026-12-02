@@ -201,6 +201,18 @@ export async function executeQueryPlan(plan: QueryPlan) {
 
   const datasets = organizationData.datasets as Datasets;
 
+    // Handle complete school overview requests.
+  if (plan.operation.type === "school_overview") {
+    return {
+      success: true,
+      organization_id: plan.organization_id,
+      intent: plan.intent,
+      operation: "school_overview",
+      message: "Complete school information retrieved successfully.",
+      data: organizationData,
+    };
+  }
+
   // Handle existence questions.
   if (plan.operation.type === "existence") {
     const existenceResults = checkDatasetExistence(

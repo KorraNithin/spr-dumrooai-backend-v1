@@ -16,10 +16,7 @@ const ALLOWED_OPERATIONS = new Set([
   "retrieve",
   "existence",
   "condition",
-  "compare",
-  "summarize",
-  "trend",
-  "rank",
+  "school_overview",
 ]);
 
 const ALLOWED_CONDITION_OPERATORS = new Set([
@@ -65,7 +62,7 @@ export function validateQueryPlan(
     );
   }
 
-  // 5. Validate operation-specific conditions.
+  // 5. Validate operation-specific requirements.
   if (plan.operation.type === "condition") {
     const condition = plan.operation.condition;
 
@@ -86,19 +83,27 @@ export function validateQueryPlan(
     }
   }
 
-  // 6. Validate metrics.
-  if (plan.metrics.length === 0) {
+  if (plan.operation.type === "existence") {
+    if (plan.datasets.length === 0) {
+      errors.push(
+        "At least one dataset is required for an existence query.",
+      );
+    }
+  } else if (
+    plan.operation.type !== "school_overview" &&
+    plan.metrics.length === 0
+  ) {
     errors.push("At least one metric is required.");
   }
 
-  // 7. Validate source tables.
+  // 6. Validate source tables.
   for (const table of plan.source_tables) {
     if (!ALLOWED_TABLES.has(table)) {
       errors.push(`Unsupported source table: ${table}`);
     }
   }
 
-  // 8. Validate individual metrics.
+  // 7. Validate metrics.
   for (const metric of plan.metrics) {
     if (!ALLOWED_TABLES.has(metric.table_name)) {
       errors.push(
@@ -108,6 +113,15 @@ export function validateQueryPlan(
 
     if (!metric.field.trim()) {
       errors.push("Metric field cannot be empty.");
+    }
+  }
+
+  // 8. Validate datasets.
+  for (const dataset of plan.datasets) {
+    if (!ALLOWED_TABLES.has(dataset.table_name)) {
+      errors.push(
+        `Unsupported dataset table: ${dataset.table_name}`,
+      );
     }
   }
 

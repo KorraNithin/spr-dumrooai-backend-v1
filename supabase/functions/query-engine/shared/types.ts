@@ -1,3 +1,9 @@
+export interface Dataset {
+  table_name: string;
+  label: string;
+  aliases: string[];
+}
+
 export interface Metric {
   table_name: string;
   field: string;
@@ -17,6 +23,7 @@ export interface StudentGroup {
 }
 
 export interface Metadata {
+  datasets: Dataset[];
   metrics: Metric[];
   studentGroups: StudentGroup[];
   loadedAt: number;

@@ -1,7 +1,7 @@
 
-import { tokenize } from "./tokenizer.ts";
-import { resolveMetrics } from "./metric-resolver.ts";
-import type { Metric } from "../shared/types.ts";
+import { tokenize } from "../supabase/functions/query-engine/core/tokenizer.ts";
+import { resolveMetrics } from "../supabase/functions/query-engine/core/metric-resolver.ts";
+import type { Metric } from "../supabase/functions/query-engine/shared/types.ts";
 
 const sampleMetrics: Metric[] = [
   {

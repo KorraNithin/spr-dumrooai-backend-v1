@@ -1,7 +1,7 @@
 
-import { tokenize } from "./tokenizer.ts";
-import { resolveStudentGroups } from "./student-group-resolver.ts";
-import type { StudentGroup } from "../shared/types.ts";
+import { tokenize } from "../supabase/functions/query-engine/core/tokenizer.ts";
+import { resolveStudentGroups } from "../supabase/functions/query-engine/core/student-group-resolver.ts";
+import type { StudentGroup } from "../supabase/functions/query-engine/shared/types.ts";
 
 const sampleGroups: StudentGroup[] = [
   {

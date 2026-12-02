@@ -1,6 +1,6 @@
 
-import { tokenize } from "./tokenizer.ts";
-import { resolveOperation } from "./operation-resolver.ts";
+import { tokenize } from "../supabase/functions/query-engine/core/tokenizer.ts";
+import { resolveOperation } from "../supabase/functions/query-engine/core/operation-resolver.ts";
 
 Deno.test("identifies retrieval as the default operation", () => {
   const result = resolveOperation(

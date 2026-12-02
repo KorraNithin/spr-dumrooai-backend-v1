@@ -9,9 +9,10 @@ export interface ResolvedMetric {
   unit: string | null;
   description: string | null;
   matched_phrase: string;
-  matched_by: "label" | "field" | "table";
+  matched_by: "label" | "field";
 }
 
+// Convert metadata phrases into comparable words.
 function normalizeMetadataPhrase(value: string): string[] {
   return value
     .normalize("NFKC")
@@ -22,6 +23,7 @@ function normalizeMetadataPhrase(value: string): string[] {
     .filter((word) => word.length > 0);
 }
 
+// Check whether a phrase exists in the user's words.
 function findPhrase(
   words: string[],
   phrase: string[],
@@ -54,6 +56,7 @@ export function resolveMetrics(
   tokens: Token[],
   metrics: Metric[],
 ): ResolvedMetric[] {
+  // Convert user input into comparable words.
   const words = tokens
     .filter((token) => token.type !== "punctuation")
     .flatMap((token) =>
@@ -65,13 +68,12 @@ export function resolveMetrics(
   for (const metric of metrics) {
     const labelWords = normalizeMetadataPhrase(metric.label);
     const fieldWords = normalizeMetadataPhrase(metric.field);
-    const tableWords = normalizeMetadataPhrase(metric.table_name);
 
     const labelMatched = findPhrase(words, labelWords);
     const fieldMatched = findPhrase(words, fieldWords);
-    const tableMatched = findPhrase(words, tableWords);
 
-    if (!labelMatched && !fieldMatched && !tableMatched) {
+    // A dataset/table name is no longer treated as a metric.
+    if (!labelMatched && !fieldMatched) {
       continue;
     }
 
@@ -81,12 +83,9 @@ export function resolveMetrics(
     if (labelMatched) {
       matchedBy = "label";
       matchedPhrase = metric.label;
-    } else if (fieldMatched) {
+    } else {
       matchedBy = "field";
       matchedPhrase = metric.field;
-    } else {
-      matchedBy = "table";
-      matchedPhrase = metric.table_name;
     }
 
     const key = `${metric.table_name}.${metric.field}`;

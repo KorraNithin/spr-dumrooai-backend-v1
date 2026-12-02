@@ -1,6 +1,6 @@
 
-import { resolveMetricPath } from "./metric-path-resolver.ts";
-import type { Metric } from "../shared/types.ts";
+import { resolveMetricPath } from "../supabase/functions/query-engine/core/metric-path-resolver.ts";
+import type { Metric } from "../supabase/functions/query-engine/shared/types.ts";
 
 function createMetric(
   table_name: string,

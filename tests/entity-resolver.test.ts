@@ -7,8 +7,8 @@ function assertEquals(actual: unknown, expected: unknown) {
   }
 }
 
-import { tokenize } from "./tokenizer.ts";
-import { extractSchoolName } from "./entity-resolver.ts";
+import { tokenize } from "../supabase/functions/query-engine/core/tokenizer.ts";
+import { extractSchoolName } from "../supabase/functions/query-engine/core/entity-resolver.ts";
 
 Deno.test("Extract exact school name", () => {
   const input = "Show Emma C Attales";

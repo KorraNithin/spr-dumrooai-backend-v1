@@ -1,13 +1,13 @@
 
-import { analyzeQuery } from "./query-analyzer.ts";
-import { createQueryPlan } from "./query-planner.ts";
-import { extractMetricValues } from "./query-executor.ts";
+import { analyzeQuery } from "../supabase/functions/query-engine/core/query-analyzer.ts";
+import { createQueryPlan } from "../supabase/functions/query-engine/core/query-planner.ts";
+import { extractMetricValues } from "../supabase/functions/query-engine/core/query-executor.ts";
 
 import type {
   Metadata,
   Metric,
   StudentGroup,
-} from "../shared/types.ts";
+} from "../supabase/functions/query-engine/shared/types.ts";
 
 const metrics: Metric[] = [
   {
@@ -43,6 +43,18 @@ const metrics: Metric[] = [
 const studentGroups: StudentGroup[] = [];
 
 const metadata: Metadata = {
+  datasets: [
+    {
+      table_name: "enrollment",
+      label: "Enrollment",
+      aliases: ["enrollment", "student enrollment"],
+    },
+    {
+      table_name: "assessment",
+      label: "Assessment",
+      aliases: ["assessment", "assessments", "test results"],
+    },
+  ],
   metrics,
   studentGroups,
   loadedAt: Date.now(),
@@ -272,9 +284,9 @@ Deno.test("preserves valid zero values", () => {
 
 import {
   checkDatasetExistence,
-} from "./query-executor.ts";
+} from "../supabase/functions/query-engine/core/query-executor.ts";
 
-import type { QueryPlan } from "./query-planner.ts";
+import type { QueryPlan } from "../supabase/functions/query-engine/core/query-planner.ts";
 
 const existencePlan = {
   intent: "retrieve",
@@ -285,6 +297,13 @@ const existencePlan = {
   },
   organization_id: 695,
   metrics: [],
+  datasets: [
+    {
+      table_name: "enrollment",
+      label: "Enrollment",
+      matched_phrase: "enrollment",
+    },
+  ],
   student_groups: [],
   years: [],
   year_mode: "all",
