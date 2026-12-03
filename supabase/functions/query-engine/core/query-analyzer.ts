@@ -3,7 +3,7 @@ import { resolveOperation } from "./operation-resolver.ts";
 import { normalizeInput } from "./input-normalizer.ts";
 import { tokenize } from "./tokenizer.ts";
 import { recognizeIntent } from "./intent-recognizer.ts";
-import { extractSchoolName } from "./entity-resolver.ts";
+import { extractSchoolContext } from "./entity-resolver.ts";
 import { resolveMetrics } from "./metric-resolver.ts";
 import { resolveDatasets } from "./dataset-resolver.ts";
 import { resolveStudentGroups } from "./student-group-resolver.ts";
@@ -47,10 +47,12 @@ export function analyzeQuery(input: string, metadata: Metadata) {
     ...SCHOOL_OVERVIEW_COMMANDS,
   ];
 
-  const schoolName = extractSchoolName(
-    tokens,
-    recognizedPhrases,
-  );
+ const schoolContext = extractSchoolContext(
+  tokens,
+  recognizedPhrases,
+);
+
+const schoolName = schoolContext.schoolName;
 
   const studentGroups = resolveStudentGroups(
     tokens,
@@ -82,6 +84,8 @@ export function analyzeQuery(input: string, metadata: Metadata) {
     entities: {
       schoolName,
       metrics,
+      locationName: schoolContext.locationName,
+  locationType: schoolContext.locationType,
       datasets,
       studentGroups,
     },

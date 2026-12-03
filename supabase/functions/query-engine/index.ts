@@ -5,7 +5,6 @@ import {
 } from "./database/query-executor.ts";
 
 import { searchSchools } from "./database/organization-search.ts";
-// import { loadMetadata } from "./database/metadata-loader.ts";
 import { loadMetadata } from "./database/metadata-loader.ts";
 
 import { analyzeQuery } from "./core/query-analyzer.ts";
@@ -30,6 +29,21 @@ function jsonResponse(
       "Content-Type": "application/json",
     },
   });
+}
+
+
+
+function clarificationResponse(
+  searchResult: Awaited<ReturnType<typeof searchSchools>>,
+) {
+  return jsonResponse({
+    success: false,
+    requires_clarification: true,
+    message: "Multiple schools found. Please select the correct school.",
+    match_type: searchResult.match_type,
+    has_more: searchResult.has_more,
+    matches: searchResult.matches,
+  }, 200);
 }
 
 Deno.serve(async (req: Request) => {
@@ -88,7 +102,7 @@ Deno.serve(async (req: Request) => {
       }
 
       // Load metadata required by the NLP engine.
-      const metadata = loadMetadata()
+      const metadata = loadMetadata();
 
       // Analyze the user's natural-language question.
       const analysis = analyzeQuery(prompt, metadata);
@@ -107,7 +121,10 @@ Deno.serve(async (req: Request) => {
       }
 
       // Resolve the school against the organization database.
-      const searchResult = await searchSchools(schoolName);
+      const searchResult = await searchSchools(schoolName, {
+  locationName: analysis.entities.locationName,
+  locationType: analysis.entities.locationType,
+});
 
       if (searchResult.matches.length === 0) {
         return jsonResponse({
@@ -117,14 +134,12 @@ Deno.serve(async (req: Request) => {
         }, 404);
       }
 
-      if (searchResult.matches.length > 1) {
-        return jsonResponse({
-          success: false,
-          message: "Multiple schools found. Please select the correct school.",
-          match_type: searchResult.match_type,
-          matches: searchResult.matches,
-        }, 200);
-      }
+     if (
+  searchResult.matches.length > 1 ||
+  searchResult.has_more
+) {
+  return clarificationResponse(searchResult);
+}
 
       const school = searchResult.matches[0];
 
@@ -197,14 +212,12 @@ Deno.serve(async (req: Request) => {
         }, 404);
       }
 
-      if (searchResult.matches.length > 1) {
-        return jsonResponse({
-          success: false,
-          message: "Multiple schools found. Please select the correct school.",
-          match_type: searchResult.match_type,
-          matches: searchResult.matches,
-        }, 200);
-      }
+     if (
+  searchResult.matches.length > 1 ||
+  searchResult.has_more
+) {
+  return clarificationResponse(searchResult);
+}
 
       orgId = searchResult.matches[0].id;
     } else {

@@ -333,3 +333,151 @@ function removeGenericTrailingSchool(
 
   return words;
 }
+
+
+
+export interface SchoolContext {
+  schoolName: string | null;
+  locationName: string | null;
+  locationType: "district" | "county" | "place" | null;
+}
+
+
+export function extractSchoolContext(
+  tokens: Token[],
+  metricPhrases: string[] = [],
+): SchoolContext {
+  let schoolTokens: Token[] = tokens;
+  let locationTokens: Token[] = [];
+
+  // 1. Detect an explicit comma separator.
+  // Example: "Lincoln Elementary, Absecon"
+  const commaIndex = tokens.findIndex(
+    (token) =>
+      token.type === "punctuation" &&
+      token.value.includes(","),
+  );
+
+  if (commaIndex !== -1) {
+    schoolTokens = tokens.slice(0, commaIndex);
+    locationTokens = tokens.slice(commaIndex + 1);
+  } else {
+    // 2. Detect the last "in" separator.
+    // Example: "Lincoln Elementary in Atlantic County"
+    const inIndexes = tokens
+      .map((token, index) =>
+        token.type !== "punctuation" &&
+        normalizeWords(token.value).length === 1 &&
+        normalizeWords(token.value)[0] === "in"
+          ? index
+          : -1
+      )
+      .filter((index) => index !== -1);
+
+    const separatorIndex = inIndexes.at(-1);
+
+    if (
+      separatorIndex !== undefined &&
+      separatorIndex > 0 &&
+      separatorIndex < tokens.length - 1
+    ) {
+      schoolTokens = tokens.slice(0, separatorIndex);
+      locationTokens = tokens.slice(separatorIndex + 1);
+    } else {
+      // 3. Detect location suffixes without "in" or a comma.
+      //
+      // Examples:
+      // "Franklin Elementary Kearny district"
+      // "Franklin Elementary Atlantic County"
+      // "Franklin Elementary Kearny School District"
+
+      const normalizedTokens = tokens.map((token) =>
+        token.type === "punctuation"
+          ? []
+          : normalizeWords(token.value)
+      );
+
+      let locationMarkerIndex = -1;
+      let locationMarker: "county" | "district" | null = null;
+
+      for (let i = normalizedTokens.length - 1; i >= 0; i--) {
+        const words = normalizedTokens[i];
+
+        if (words.includes("county")) {
+          locationMarkerIndex = i;
+          locationMarker = "county";
+          break;
+        }
+
+        if (words.includes("district")) {
+          locationMarkerIndex = i;
+          locationMarker = "district";
+          break;
+        }
+      }
+
+      if (locationMarkerIndex !== -1 && locationMarker) {
+        // Include the location name immediately before its suffix.
+        let locationStartIndex = locationMarkerIndex - 1;
+
+        // Handle "Kearny School District".
+        if (
+          locationMarker === "district" &&
+          locationStartIndex >= 0 &&
+          normalizedTokens[locationStartIndex].includes("school")
+        ) {
+          locationStartIndex--;
+        }
+
+        if (locationStartIndex >= 0) {
+          schoolTokens = tokens.slice(0, locationStartIndex);
+          locationTokens = tokens.slice(locationStartIndex);
+        }
+      }
+    }
+  }
+
+  // 4. Extract the school name using existing tested logic.
+  const schoolName = extractSchoolName(
+    schoolTokens,
+    metricPhrases,
+  );
+
+  // 5. Clean and normalize the location.
+  const originalLocationWords = locationTokens
+    .filter((token) => token.type !== "punctuation")
+    .map((token) => token.value.trim())
+    .filter(Boolean);
+
+  const locationWords = originalLocationWords
+    .flatMap(normalizeWords);
+
+  const locationName = locationWords.length > 0
+    ? restoreSchoolNameCapitalization(
+        originalLocationWords,
+        locationWords,
+      ).trim()
+    : null;
+
+  // 6. Identify the location type.
+  const normalizedLocation = locationWords.join(" ");
+
+  let locationType: SchoolContext["locationType"] = null;
+
+  if (normalizedLocation) {
+    if (locationWords.includes("county")) {
+      locationType = "county";
+    } else if (locationWords.includes("district")) {
+      locationType = "district";
+    } else {
+      locationType = "place";
+    }
+  }
+
+  return {
+    schoolName,
+    locationName: locationName || null,
+    locationType,
+  };
+}
+
