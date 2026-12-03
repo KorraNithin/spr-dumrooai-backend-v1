@@ -105,9 +105,141 @@ Deno.serve(async (req: Request) => {
       const metadata = loadMetadata();
 
       // Analyze the user's natural-language question.
-      const analysis = analyzeQuery(prompt, metadata);
+      
+const analysis = analyzeQuery(prompt, metadata);
 
-      const schoolName = analysis.entities.schoolName;
+// ---------------------------------------------
+// COMPARISON FLOW: Resolve two schools
+// ---------------------------------------------
+
+if (analysis.intent.intent === "compare") {
+  const {
+    schoolA,
+    schoolB,
+    comparisonIssues,
+  } = analysis.entities;
+
+  if (
+    !schoolA?.schoolName ||
+    !schoolB?.schoolName ||
+    comparisonIssues.length > 0
+  ) {
+    return jsonResponse({
+      success: false,
+      message: "I couldn't identify both schools. Please provide two school names separated by 'and' or 'vs'.",
+      issues: comparisonIssues,
+    }, 400);
+  }
+
+  // Resolve both schools independently.
+  const [searchA, searchB] = await Promise.all([
+    searchSchools(schoolA.schoolName, {
+      locationName: schoolA.locationName,
+      locationType: schoolA.locationType,
+    }),
+    searchSchools(schoolB.schoolName, {
+      locationName: schoolB.locationName,
+      locationType: schoolB.locationType,
+    }),
+  ]);
+
+  // Check whether either school is missing.
+  const missingSchools = [];
+
+  if (searchA.matches.length === 0) {
+    missingSchools.push({
+      side: "schoolA",
+      requested_name: schoolA.schoolName,
+    });
+  }
+
+  if (searchB.matches.length === 0) {
+    missingSchools.push({
+      side: "schoolB",
+      requested_name: schoolB.schoolName,
+    });
+  }
+
+  if (missingSchools.length > 0) {
+    return jsonResponse({
+      success: false,
+      message: "One or both schools could not be found. Please check the school names and locations.",
+      missing_schools: missingSchools,
+    }, 404);
+  }
+
+  // Identify ambiguous school matches independently.
+  const ambiguities = [];
+
+  if (searchA.matches.length > 1 || searchA.has_more) {
+    ambiguities.push({
+      side: "schoolA",
+      requested_name: schoolA.schoolName,
+      match_type: searchA.match_type,
+      has_more: searchA.has_more,
+      matches: searchA.matches,
+    });
+  }
+
+  if (searchB.matches.length > 1 || searchB.has_more) {
+    ambiguities.push({
+      side: "schoolB",
+      requested_name: schoolB.schoolName,
+      match_type: searchB.match_type,
+      has_more: searchB.has_more,
+      matches: searchB.matches,
+    });
+  }
+
+  if (ambiguities.length > 0) {
+    return jsonResponse({
+      success: false,
+      requires_clarification: true,
+      message: "Please clarify which schools you want to compare.",
+      ambiguities,
+    }, 200);
+  }
+
+  // Both schools have been uniquely resolved.
+  const schoolARecord = searchA.matches[0];
+  const schoolBRecord = searchB.matches[0];
+
+  // Fetch both schools' data in parallel.
+  const [dataA, dataB] = await Promise.all([
+    fetchOrganizationData(schoolARecord.id),
+    fetchOrganizationData(schoolBRecord.id),
+  ]);
+
+  return jsonResponse({
+    success: true,
+    intent: "compare",
+    message: "Both schools were successfully resolved and their data was retrieved.",
+    comparison: {
+      schoolA: {
+        id: schoolARecord.id,
+        name: schoolARecord.org_name,
+        district: schoolARecord.district,
+        county: schoolARecord.county,
+        data: dataA,
+      },
+      schoolB: {
+        id: schoolBRecord.id,
+        name: schoolBRecord.org_name,
+        district: schoolBRecord.district,
+        county: schoolBRecord.county,
+        data: dataB,
+      },
+    },
+    generated_at: new Date().toISOString(),
+  }, 200);
+}
+
+// ---------------------------------------------
+// EXISTING SINGLE-SCHOOL FLOW
+// ---------------------------------------------
+
+const schoolName = analysis.entities.schoolName;
+
 
       if (!schoolName) {
         return jsonResponse({

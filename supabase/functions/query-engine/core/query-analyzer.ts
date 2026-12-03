@@ -3,7 +3,10 @@ import { resolveOperation } from "./operation-resolver.ts";
 import { normalizeInput } from "./input-normalizer.ts";
 import { tokenize } from "./tokenizer.ts";
 import { recognizeIntent } from "./intent-recognizer.ts";
-import { extractSchoolContext } from "./entity-resolver.ts";
+import {
+  extractSchoolContext,
+  extractComparisonSchoolContexts,
+} from "./entity-resolver.ts";
 import { resolveMetrics } from "./metric-resolver.ts";
 import { resolveDatasets } from "./dataset-resolver.ts";
 import { resolveStudentGroups } from "./student-group-resolver.ts";
@@ -47,12 +50,27 @@ export function analyzeQuery(input: string, metadata: Metadata) {
     ...SCHOOL_OVERVIEW_COMMANDS,
   ];
 
- const schoolContext = extractSchoolContext(
-  tokens,
-  recognizedPhrases,
-);
+ 
+const comparison = intent.intent === "compare"
+  ? extractComparisonSchoolContexts(
+      tokens,
+      recognizedPhrases,
+    )
+  : null;
+
+const schoolContext = comparison
+  ? {
+      schoolName: null,
+      locationName: null,
+      locationType: null,
+    }
+  : extractSchoolContext(
+      tokens,
+      recognizedPhrases,
+    );
 
 const schoolName = schoolContext.schoolName;
+
 
   const studentGroups = resolveStudentGroups(
     tokens,
@@ -82,12 +100,15 @@ const schoolName = schoolContext.schoolName;
     intent,
     operation,
     entities: {
-      schoolName,
-      metrics,
-      locationName: schoolContext.locationName,
+  schoolName,
+  locationName: schoolContext.locationName,
   locationType: schoolContext.locationType,
-      datasets,
-      studentGroups,
-    },
+  schoolA: comparison?.schoolA ?? null,
+  schoolB: comparison?.schoolB ?? null,
+  comparisonIssues: comparison?.issues ?? [],
+  metrics,
+  datasets,
+  studentGroups,
+},
   };
 }

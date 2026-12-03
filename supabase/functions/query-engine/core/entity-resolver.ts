@@ -481,3 +481,173 @@ export function extractSchoolContext(
   };
 }
 
+
+export interface ComparisonSchoolContexts {
+  schoolA: SchoolContext;
+  schoolB: SchoolContext;
+  issues: string[];
+}
+
+function removeLeadingComparisonConnectors(
+  tokens: Token[],
+): Token[] {
+  const connectors = new Set([
+    "and",
+    "with",
+    "versus",
+    "vs",
+    "to",
+    "against",
+    "between",
+  ]);
+
+  let result = [...tokens];
+
+  while (result.length > 0) {
+    const firstToken = result.find(
+      (token) => token.type !== "punctuation",
+    );
+
+    if (!firstToken || !connectors.has(firstToken.normalized)) {
+      break;
+    }
+
+    const index = result.indexOf(firstToken);
+    result = result.slice(index + 1);
+  }
+
+  return result;
+}
+
+function removeComparisonPrefix(tokens: Token[]): Token[] {
+  const prefixes = [
+    ["difference", "between"],
+    ["compare", "between"],
+["comparison", "between"],
+["difference", "between"],
+["comparison", "of"],
+["compare", "with"],
+["compare", "both"],
+["compare"],
+["comparison"],
+    ["comparison", "between"],
+    ["comparison", "of"],
+    ["compare"],
+    ["comparison"],
+  ];
+
+  const significantTokens = tokens
+    .map((token, index) => ({
+      token,
+      index,
+    }))
+    .filter(({ token }) => token.type !== "punctuation");
+
+  for (const prefix of prefixes) {
+    const matches = prefix.every(
+      (word, index) =>
+        significantTokens[index]?.token.normalized === word,
+    );
+
+    if (matches) {
+      const lastIndex =
+        significantTokens[prefix.length - 1].index;
+
+      return tokens.slice(lastIndex + 1);
+    }
+  }
+
+  return tokens;
+}
+
+
+function findComparisonSeparator(tokens: Token[]): number {
+  const significantTokens = tokens
+    .map((token, index) => ({
+      token,
+      index,
+    }))
+    .filter(({ token }) => token.type !== "punctuation");
+
+  // Natural-language words used to separate two schools.
+  const separators = new Set([
+    "and",
+    "with",
+    "versus",
+    "vs",
+    "to",
+    "against",
+  ]);
+
+  const matches = significantTokens.filter(
+    ({ token }) => separators.has(token.normalized),
+  );
+
+  // Use the last matching separator.
+  return matches.length > 0
+    ? matches[matches.length - 1].index
+    : -1;
+}
+
+
+export function extractComparisonSchoolContexts(
+  tokens: Token[],
+  metricPhrases: string[] = [],
+): ComparisonSchoolContexts {
+  const cleanedTokens = removeLeadingComparisonConnectors(
+  removeComparisonPrefix(tokens),
+);
+
+  const separatorIndex =
+    findComparisonSeparator(cleanedTokens);
+
+  if (separatorIndex === -1) {
+    return {
+      schoolA: {
+        schoolName: null,
+        locationName: null,
+        locationType: null,
+      },
+      schoolB: {
+        schoolName: null,
+        locationName: null,
+        locationType: null,
+      },
+      issues: [
+        "Could not identify two schools. Separate them using 'and', 'vs', or 'versus'.",
+      ],
+    };
+  }
+
+  const firstSchoolTokens =
+    cleanedTokens.slice(0, separatorIndex);
+
+  const secondSchoolTokens =
+    cleanedTokens.slice(separatorIndex + 1);
+
+  const schoolA = extractSchoolContext(
+    firstSchoolTokens,
+    metricPhrases,
+  );
+
+  const schoolB = extractSchoolContext(
+    secondSchoolTokens,
+    metricPhrases,
+  );
+
+  const issues: string[] = [];
+
+  if (!schoolA.schoolName) {
+    issues.push("Could not identify the first school.");
+  }
+
+  if (!schoolB.schoolName) {
+    issues.push("Could not identify the second school.");
+  }
+
+  return {
+    schoolA,
+    schoolB,
+    issues,
+  };
+}
